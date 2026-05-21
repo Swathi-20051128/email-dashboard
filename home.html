@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALIET Mail Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8fafc; --surface: #ffffff; --surface2: #f1f5f9;
+    --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --hint: #94a3b8;
+    --indigo: #4f46e5; --indigo-light: #eef2ff; --indigo-dark: #3730a3;
+    --green: #16a34a; --green-light: #dcfce7;
+    --amber: #d97706; --amber-light: #fef3c7;
+    --blue: #2563eb; --blue-light: #dbeafe;
+    --purple: #7c3aed; --purple-light: #ede9fe;
+    --red: #dc2626; --red-light: #fee2e2;
+    --radius: 10px; --radius-sm: 7px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+  /* SETUP */
+  #setup-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; background: linear-gradient(135deg,#eef2ff 0%,#f8fafc 100%); }
+  .setup-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:36px; width:100%; max-width:500px; box-shadow:var(--shadow-md); }
+  .setup-logo { font-size:40px; margin-bottom:14px; }
+  .setup-card h1 { font-size:22px; font-weight:700; margin-bottom:6px; }
+  .setup-card > p { color:var(--muted); font-size:13px; margin-bottom:28px; line-height:1.6; }
+  .section-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .form-group { display:flex; flex-direction:column; gap:5px; margin-bottom:13px; }
+  .form-group label { font-size:12px; font-weight:600; color:var(--muted); }
+  .form-group input { padding:10px 13px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13.5px; font-family:inherit; background:var(--surface); color:var(--text); outline:none; transition:border .15s; }
+  .form-group input:focus { border-color:var(--indigo); box-shadow:0 0 0 3px rgba(79,70,229,0.1); }
+  .form-group input::placeholder { color:var(--hint); }
+
+  /* FILE UPLOAD ZONE */
+  .upload-zone { border:2px dashed var(--border); border-radius:var(--radius); padding:28px 20px; text-align:center; cursor:pointer; transition:all .2s; background:var(--surface2); margin-bottom:14px; position:relative; }
+  .upload-zone:hover, .upload-zone.drag { border-color:var(--indigo); background:var(--indigo-light); }
+  .upload-zone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .upload-zone .icon { font-size:32px; margin-bottom:8px; }
+  .upload-zone .label { font-size:13px; font-weight:600; color:var(--text); margin-bottom:4px; }
+  .upload-zone .hint { font-size:12px; color:var(--muted); }
+  .upload-success { background:#dcfce7; border:1px solid #86efac; border-radius:var(--radius-sm); padding:10px 14px; font-size:13px; color:#14532d; display:none; align-items:center; gap:8px; margin-bottom:14px; }
+  .upload-preview { background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:14px; display:none; }
+  .upload-preview table { width:100%; border-collapse:collapse; font-size:12px; }
+  .upload-preview th { background:var(--indigo); color:#fff; padding:5px 8px; text-align:left; }
+  .upload-preview td { padding:4px 8px; border-bottom:1px solid var(--border); }
+  .upload-preview tr:last-child td { border-bottom:none; }
+  .upload-preview tr:nth-child(even) td { background:var(--surface); }
+
+  .how-to { background:var(--indigo-light); border:1px solid #c7d2fe; border-radius:var(--radius-sm); padding:12px 14px; font-size:12px; color:#3730a3; line-height:1.7; margin-bottom:20px; }
+  .how-to a { color:var(--indigo); font-weight:600; }
+  .how-to strong { font-weight:700; }
+  .btn-primary { width:100%; padding:12px; background:var(--indigo); color:#fff; border:none; border-radius:var(--radius-sm); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; transition:background .15s; margin-top:4px; }
+  .btn-primary:hover { background:var(--indigo-dark); }
+  .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+  .err-msg { font-size:12px; color:var(--red); margin-top:8px; display:none; padding:8px 12px; background:var(--red-light); border-radius:var(--radius-sm); }
+  .divider { border:none; border-top:1px solid var(--border); margin:22px 0; }
+
+  /* NAV */
+  nav { background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px; display:flex; align-items:center; justify-content:space-between; height:58px; position:sticky; top:0; z-index:50; box-shadow:var(--shadow); }
+  .nav-logo { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:700; }
+  .nav-logo .logo-icon { width:34px; height:34px; background:var(--indigo); border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:17px; }
+  .nav-right { display:flex; align-items:center; gap:10px; }
+  .nav-file { font-size:12px; color:var(--muted); background:var(--surface2); border:1px solid var(--border); padding:5px 10px; border-radius:var(--radius-sm); }
+  .btn-sm { padding:7px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; font-weight:500; cursor:pointer; font-family:inherit; background:var(--surface); color:var(--text); transition:background .15s; }
+  .btn-sm:hover { background:var(--surface2); }
+
+  /* MAIN */
+  main { max-width:1080px; margin:0 auto; padding:28px 16px 48px; }
+  .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:28px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow); }
+  .stat-icon { font-size:20px; margin-bottom:6px; }
+  .stat-num { font-size:24px; font-weight:700; }
+  .stat-lbl { font-size:12px; color:var(--muted); margin-top:2px; }
+
+  /* INFO BAR */
+  .info-bar { background:var(--indigo-light); border:1px solid #c7d2fe; border-radius:var(--radius); padding:12px 16px; margin-bottom:22px; font-size:13px; color:#3730a3; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .info-bar .reload-btn { font-size:12px; font-weight:600; background:var(--indigo); color:#fff; border:none; border-radius:6px; padding:5px 12px; cursor:pointer; font-family:inherit; white-space:nowrap; }
+
+  /* TABS */
+  .tabs { display:flex; gap:2px; background:var(--surface2); border-radius:var(--radius-sm); padding:3px; width:fit-content; margin-bottom:20px; border:1px solid var(--border); }
+  .tab-btn { padding:7px 18px; border-radius:6px; border:none; cursor:pointer; font-size:13px; font-weight:500; font-family:inherit; background:transparent; color:var(--muted); transition:all .15s; }
+  .tab-btn.active { background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+
+  /* FILTERS */
+  .filters { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
+  .filters input, .filters select { padding:9px 13px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; font-family:inherit; background:var(--surface); color:var(--text); outline:none; }
+  .filters input { flex:1; min-width:200px; }
+  .filters input:focus, .filters select:focus { border-color:var(--indigo); }
+
+  /* BADGES */
+  .badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+  .badge-promotion   { background:var(--amber-light);  color:var(--amber); }
+  .badge-registration{ background:var(--blue-light);   color:var(--blue); }
+  .badge-new_joining { background:var(--green-light);  color:var(--green); }
+  .badge-welcome     { background:var(--purple-light); color:var(--purple); }
+  .badge-dept { background:var(--indigo-light); color:var(--indigo); font-size:11px; }
+  .badge-year { background:var(--surface2); color:var(--muted); font-size:11px; border:1px solid var(--border); }
+  .type-legend { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+
+  /* STUDENT GRID */
+  .student-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .student-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow); transition:box-shadow .15s; }
+  .student-card:hover { box-shadow:var(--shadow-md); }
+  .card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+  .avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0; }
+  .av0{background:#dbeafe;color:#1d4ed8} .av1{background:#ede9fe;color:#6d28d9} .av2{background:#dcfce7;color:#15803d}
+  .av3{background:#fef3c7;color:#b45309} .av4{background:#ccfbf1;color:#0f766e} .av5{background:#fee2e2;color:#b91c1c}
+  .card-info { flex:1; margin-left:10px; }
+  .card-name { font-size:14px; font-weight:600; }
+  .card-cid  { font-size:11px; color:var(--hint); margin-top:1px; }
+  .card-meta { font-size:12px; color:var(--muted); margin-bottom:3px; }
+  .card-divider { border:none; border-top:1px solid var(--border); margin:12px 0; }
+  .send-label { font-size:11px; color:var(--hint); margin-bottom:8px; font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .email-btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .email-btn { padding:5px 11px; border-radius:var(--radius-sm); border:1.5px solid transparent; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; transition:all .15s; }
+  .email-btn-promotion   { background:var(--amber-light);  color:var(--amber);  border-color:var(--amber); }
+  .email-btn-registration{ background:var(--blue-light);   color:var(--blue);   border-color:var(--blue); }
+  .email-btn-new_joining { background:var(--green-light);  color:var(--green);  border-color:var(--green); }
+  .email-btn-welcome     { background:var(--purple-light); color:var(--purple); border-color:var(--purple); }
+  .email-btn:hover { opacity:.8; transform:translateY(-1px); }
+
+  /* MODAL */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:200; align-items:center; justify-content:center; padding:16px; }
+  .modal-overlay.open { display:flex; }
+  .modal-box { background:var(--surface); border-radius:14px; width:100%; max-width:560px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.2); }
+  .modal-header { display:flex; align-items:center; justify-content:space-between; padding:20px 24px 16px; border-bottom:1px solid var(--border); }
+  .modal-title { font-size:16px; font-weight:700; }
+  .modal-subtitle { font-size:12px; color:var(--muted); margin-top:2px; }
+  .modal-close { background:none; border:none; cursor:pointer; font-size:20px; color:var(--muted); padding:4px; border-radius:6px; }
+  .modal-close:hover { background:var(--surface2); }
+  .modal-body { padding:20px 24px; display:flex; flex-direction:column; gap:14px; }
+  .modal-body label { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:5px; display:block; }
+  .modal-body input, .modal-body textarea { width:100%; padding:10px 13px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13.5px; font-family:inherit; background:var(--surface); color:var(--text); outline:none; transition:border .15s; }
+  .modal-body input:focus, .modal-body textarea:focus { border-color:var(--indigo); box-shadow:0 0 0 3px rgba(79,70,229,0.1); }
+  .modal-body textarea { resize:vertical; line-height:1.65; min-height:200px; }
+  .modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+  .btn-ai   { padding:9px 16px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; background:var(--surface2); color:var(--text); }
+  .btn-ai:hover { background:var(--border); }
+  .btn-send { padding:9px 20px; background:var(--indigo); color:#fff; border:none; border-radius:var(--radius-sm); font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .btn-send:hover:not(:disabled) { background:var(--indigo-dark); }
+  .btn-send:disabled { opacity:.6; cursor:not-allowed; }
+  .status-bar { padding:10px 14px; border-radius:var(--radius-sm); font-size:13px; font-weight:500; }
+  .status-sending{ background:var(--amber-light); color:#92400e; }
+  .status-sent   { background:var(--green-light);  color:#14532d; }
+  .status-error  { background:var(--red-light);    color:#7f1d1d; }
+
+  /* SENT LOG */
+  .log-list { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .log-item { display:flex; align-items:center; gap:14px; padding:14px 18px; border-bottom:1px solid var(--border); }
+  .log-item:last-child { border-bottom:none; }
+  .log-icon { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+  .log-info { flex:1; min-width:0; }
+  .log-subj { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .log-to { font-size:12px; color:var(--muted); margin-top:2px; }
+  .log-right { text-align:right; flex-shrink:0; }
+  .log-time { font-size:11px; color:var(--hint); margin-top:4px; }
+  .pill { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+  .pill-sent { background:var(--green-light); color:var(--green); }
+  .pill-error{ background:var(--red-light);   color:var(--red); }
+  .empty-state { text-align:center; padding:48px; color:var(--muted); font-size:13px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
+  .empty-state .icon { font-size:40px; margin-bottom:12px; }
+
+  @media(max-width:600px) {
+    .stats-grid{grid-template-columns:repeat(2,1fr)}
+    .student-grid{grid-template-columns:1fr}
+    nav{padding:0 14px}
+    main{padding:16px 12px 40px}
+    .setup-card{padding:24px 18px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">✉️</div>
+    <h1>ALIET Mail Portal</h1>
+    <p>Upload your student Excel file and connect EmailJS to send real emails via Gmail SMTP.</p>
+
+    <!-- STEP 1: Upload Excel -->
+    <div class="section-title">Step 1 — Upload Student Excel File</div>
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="excel-file" accept=".xlsx,.xls" onchange="handleExcelUpload(event)">
+      <div class="icon">📊</div>
+      <div class="label">Click to upload or drag & drop</div>
+      <div class="hint">Supports .xlsx and .xls · Columns: Name, College ID, Mobile Number, Email ID, Department, Year</div>
+    </div>
+    <div class="upload-success" id="upload-success">✅ <span id="upload-msg"></span></div>
+    <div class="upload-preview" id="upload-preview">
+      <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px">Preview (first 3 rows):</div>
+      <div id="preview-table"></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- STEP 2: EmailJS -->
+    <div class="section-title">Step 2 — Connect EmailJS (Gmail SMTP)</div>
+    <div class="how-to">
+      1. Go to <a href="https://www.emailjs.com" target="_blank">emailjs.com</a> → Sign up free<br>
+      2. Add a <strong>Gmail service</strong> → copy <strong>Service ID</strong><br>
+      3. Create a template with: <code>{{to_email}}</code> <code>{{to_name}}</code> <code>{{subject}}</code> <code>{{message}}</code> → copy <strong>Template ID</strong><br>
+      4. Account → copy <strong>Public Key</strong>
+    </div>
+    <div class="form-group">
+      <label>EmailJS Public Key</label>
+      <input type="text" id="inp-pubkey" placeholder="e.g. user_XXXXXXXXXXXX">
+    </div>
+    <div class="form-group">
+      <label>Service ID</label>
+      <input type="text" id="inp-service" placeholder="e.g. service_xxxxxxx">
+    </div>
+    <div class="form-group">
+      <label>Template ID</label>
+      <input type="text" id="inp-template" placeholder="e.g. template_xxxxxxx">
+    </div>
+
+    <p class="err-msg" id="setup-err"></p>
+    <button class="btn-primary" id="connect-btn" onclick="connectPortal()" disabled>Upload Excel file first ↑</button>
+    <p style="font-size:11px;color:var(--hint);margin-top:12px;text-align:center">Free plan · 200 emails/month · No credit card needed</p>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<div id="app" style="display:none">
+  <nav>
+    <div class="nav-logo">
+      <div class="logo-icon">✉️</div>
+      ALIET Mail Portal
+    </div>
+    <div class="nav-right">
+      <span class="nav-file" id="nav-filename">📊 No file</span>
+      <button class="btn-sm" onclick="reloadPortal()">🔄 Change File</button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="info-bar">
+      <span>✅ <strong>Gmail SMTP connected via EmailJS.</strong> Student data loaded from your Excel file.</span>
+      <button class="reload-btn" onclick="reloadPortal()">Upload New File</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-num" id="stat-total">0</div><div class="stat-lbl">Total Students</div></div>
+      <div class="stat-card"><div class="stat-icon">📤</div><div class="stat-num" id="stat-sent">0</div><div class="stat-lbl">Emails Sent</div></div>
+      <div class="stat-card"><div class="stat-icon">🏫</div><div class="stat-num" id="stat-depts">0</div><div class="stat-lbl">Departments</div></div>
+      <div class="stat-card"><div class="stat-icon">📧</div><div class="stat-num">4</div><div class="stat-lbl">Email Types</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('students',this)">👥 Students</button>
+      <button class="tab-btn" onclick="switchTab('sent',this)">📤 Sent (<span id="sent-count">0</span>)</button>
+    </div>
+
+    <div id="tab-students">
+      <div class="filters">
+        <input type="text" id="search-inp" placeholder="🔍  Search name, email, or college ID..." oninput="renderStudents()">
+        <select id="dept-sel" onchange="renderStudents()"><option value="All">All Departments</option></select>
+      </div>
+      <div class="type-legend">
+        <span class="badge badge-promotion">🏆 Promotion</span>
+        <span class="badge badge-registration">📝 Registration</span>
+        <span class="badge badge-new_joining">🎉 New Joining</span>
+        <span class="badge badge-welcome">👋 Welcome</span>
+      </div>
+      <div class="student-grid" id="student-grid"></div>
+    </div>
+
+    <div id="tab-sent" style="display:none">
+      <div id="sent-log-container">
+        <div class="empty-state"><div class="icon">📭</div>No emails sent yet.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ══ COMPOSE MODAL ══ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-title">Compose Email</div>
+        <div class="modal-subtitle" id="modal-subtitle"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div><label>To</label><input type="text" id="m-to" readonly style="color:var(--muted)"></div>
+      <div><label>Subject</label><input type="text" id="m-subject"></div>
+      <div><label>Message</label><textarea id="m-body"></textarea></div>
+      <div id="m-status" style="display:none" class="status-bar"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ai" onclick="aiRewrite()" id="ai-btn">✨ AI Rewrite</button>
+      <button class="btn-send" onclick="sendEmail()" id="send-btn">📤 Send Email</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONSTANTS ────────────────────────────────────────────────────────
+const EMAIL_TYPES = [
+  { id:"promotion",    label:"Promotion",    icon:"🏆", badgeCls:"badge-promotion"    },
+  { id:"registration", label:"Registration", icon:"📝", badgeCls:"badge-registration" },
+  { id:"new_joining",  label:"New Joining",  icon:"🎉", badgeCls:"badge-new_joining"  },
+  { id:"welcome",      label:"Welcome",      icon:"👋", badgeCls:"badge-welcome"      },
+];
+
+const TEMPLATES = {
+  promotion:    (n,d) => ({ subject:`🏆 Congratulations on your promotion — ${n}!`, body:`Dear ${n},\n\nWe are thrilled to inform you that you have been selected for a promotion within the ${d} department at ALIET.\n\nYour dedication and outstanding performance have set a remarkable example for your peers. Please visit the administration office to complete the necessary formalities.\n\nCongratulations once again!\n\nWarm regards,\nALIET Administration` }),
+  registration: (n,d) => ({ subject:`📝 Registration confirmed — ${n} | ALIET`,    body:`Dear ${n},\n\nYour registration for the upcoming semester in the ${d} department has been successfully confirmed.\n\nPlease ensure all documents are submitted before the deadline. Contact the registrar's office for any queries.\n\nBest regards,\nALIET Registrar's Office` }),
+  new_joining:  (n,d) => ({ subject:`🎉 New joining notification — ${n} | ${d}`,   body:`Dear ${n},\n\nWe are excited to officially welcome you as a new member of the ${d} department at ALIET!\n\nPlease report to the department office on your first day with all required documents including your ID proof, certificates, and photographs.\n\nSincerely,\nALIET HR & Admin Team` }),
+  welcome:      (n,d) => ({ subject:`👋 Welcome to ALIET — ${n}!`,                 body:`Dear ${n},\n\nA very warm welcome to Andhra Loyola Institute of Engineering & Technology!\n\nWe are delighted to have you as part of the ${d} family. ALIET is committed to nurturing talent, fostering innovation, and building leaders of tomorrow.\n\nWith warm regards,\nALIET Student Services` }),
+};
+
+// ── STATE ────────────────────────────────────────────────────────────
+let STUDENTS = [];
+let sentLog  = [];
+let compose  = null;
+let ejsCfg   = {};
+let fileName = '';
+
+const initials  = n => n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const avatarCls = n => 'av' + (n.charCodeAt(0) % 6);
+
+// ── EXCEL PARSING ────────────────────────────────────────────────────
+function handleExcelUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  fileName = file.name;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const wb  = XLSX.read(evt.target.result, { type:'binary' });
+      const ws  = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval:'' });
+
+      // Normalize column names (case-insensitive)
+      STUDENTS = raw.map((row, i) => {
+        const keys = Object.keys(row);
+        const get  = (...names) => {
+          const k = keys.find(k => names.some(n => k.toLowerCase().replace(/[^a-z]/g,'').includes(n)));
+          return k ? String(row[k]).trim() : '';
+        };
+        return {
+          id:     i + 1,
+          name:   get('name'),
+          cid:    get('collegeid','id','rollno','rollnumber'),
+          mobile: get('mobile','phone','contact'),
+          email:  get('email','mail'),
+          dept:   get('department','dept','branch'),
+          year:   get('year'),
+        };
+      }).filter(s => s.name && s.email);
+
+      if (STUDENTS.length === 0) {
+        showErr('No valid student rows found. Make sure the Excel has Name and Email ID columns.');
+        return;
+      }
+
+      // Show success + preview
+      document.getElementById('upload-success').style.display = 'flex';
+      document.getElementById('upload-msg').textContent = `${STUDENTS.length} students loaded from "${file.name}"`;
+      showPreview(STUDENTS.slice(0, 3));
+      document.getElementById('upload-zone').style.borderColor = 'var(--green)';
+      document.getElementById('upload-zone').style.background  = 'var(--green-light)';
+      document.getElementById('connect-btn').disabled    = false;
+      document.getElementById('connect-btn').textContent = 'Connect & Open Portal →';
+      document.getElementById('setup-err').style.display = 'none';
+    } catch(err) {
+      showErr('Failed to read Excel file: ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function showPreview(rows) {
+  const cols = ['name','cid','email','dept','year'];
+  const labels = ['Name','College ID','Email','Dept','Year'];
+  const html = `<table>
+    <tr>${labels.map(l=>`<th>${l}</th>`).join('')}</tr>
+    ${rows.map(r=>`<tr>${cols.map(c=>`<td>${r[c]||'-'}</td>`).join('')}</tr>`).join('')}
+  </table>`;
+  document.getElementById('preview-table').innerHTML = html;
+  document.getElementById('upload-preview').style.display = 'block';
+}
+
+function showErr(msg) {
+  const el = document.getElementById('setup-err');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', ()=> zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) { document.getElementById('excel-file').files = e.dataTransfer.files; handleExcelUpload({target:{files:[f]}}); }
+});
+
+// ── CONNECT ──────────────────────────────────────────────────────────
+function connectPortal() {
+  const pub = document.getElementById('inp-pubkey').value.trim();
+  const svc = document.getElementById('inp-service').value.trim();
+  const tpl = document.getElementById('inp-template').value.trim();
+  if (!pub || !svc || !tpl) { showErr('Please fill in all three EmailJS fields.'); return; }
+  if (STUDENTS.length === 0) { showErr('Please upload a valid Excel file first.'); return; }
+
+  ejsCfg = { pubKey:pub, serviceId:svc, templateId:tpl };
+  emailjs.init(pub);
+
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('nav-filename').textContent = '📊 ' + fileName;
+
+  // Populate dept filter
+  const depts = ['All', ...new Set(STUDENTS.map(s=>s.dept).filter(Boolean))];
+  const sel = document.getElementById('dept-sel');
+  sel.innerHTML = depts.map(d=>`<option value="${d}">${d}</option>`).join('');
+
+  document.getElementById('stat-total').textContent = STUDENTS.length;
+  document.getElementById('stat-depts').textContent = depts.length - 1;
+  renderStudents();
+}
+
+function reloadPortal() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-students').style.display = tab==='students' ? '' : 'none';
+  document.getElementById('tab-sent').style.display     = tab==='sent'     ? '' : 'none';
+  if (tab === 'sent') renderSentLog();
+}
+
+// ── RENDER STUDENTS ──────────────────────────────────────────────────
+function renderStudents() {
+  const q    = (document.getElementById('search-inp').value || '').toLowerCase();
+  const dept = document.getElementById('dept-sel').value;
+  const list = STUDENTS.filter(s =>
+    (dept === 'All' || s.dept === dept) &&
+    (s.name.toLowerCase().includes(q) || (s.email||'').toLowerCase().includes(q) || (s.cid||'').toLowerCase().includes(q))
+  );
+
+  document.getElementById('student-grid').innerHTML = list.length === 0
+    ? `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🔍</div>No students match your search.</div>`
+    : list.map(s => `
+      <div class="student-card">
+        <div class="card-header">
+          <div class="avatar ${avatarCls(s.name)}">${initials(s.name)}</div>
+          <div class="card-info">
+            <div class="card-name">${s.name}</div>
+            <div class="card-cid">${s.cid || '—'}</div>
+          </div>
+          <div style="display:flex;gap:4px;flex-shrink:0">
+            ${s.dept ? `<span class="badge badge-dept">${s.dept}</span>` : ''}
+            ${s.year ? `<span class="badge badge-year">Y${s.year}</span>` : ''}
+          </div>
+        </div>
+        <div class="card-meta">📧 ${s.email}</div>
+        ${s.mobile ? `<div class="card-meta">📱 ${s.mobile}</div>` : ''}
+        <hr class="card-divider">
+        <div class="send-label">Send Email</div>
+        <div class="email-btns">
+          ${EMAIL_TYPES.map(t=>`<button class="email-btn email-btn-${t.id}" onclick="openCompose(${s.id},'${t.id}')">${t.icon} ${t.label}</button>`).join('')}
+        </div>
+      </div>`).join('');
+}
+
+// ── COMPOSE ──────────────────────────────────────────────────────────
+function openCompose(sid, tid) {
+  const student  = STUDENTS.find(s=>s.id===sid);
+  const typeInfo = EMAIL_TYPES.find(t=>t.id===tid);
+  const tmpl     = TEMPLATES[tid](student.name, student.dept||'');
+  compose = { student, typeInfo };
+
+  document.getElementById('modal-title').textContent    = `${typeInfo.icon} ${typeInfo.label} Email`;
+  document.getElementById('modal-subtitle').textContent = `To: ${student.name} · ${student.email}`;
+  document.getElementById('m-to').value      = `${student.name} <${student.email}>`;
+  document.getElementById('m-subject').value = tmpl.subject;
+  document.getElementById('m-body').value    = tmpl.body;
+  document.getElementById('m-status').style.display = 'none';
+  document.getElementById('send-btn').disabled    = false;
+  document.getElementById('send-btn').textContent = '📤 Send Email';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  compose = null;
+}
+document.getElementById('modal').addEventListener('click', e => { if(e.target.id==='modal') closeModal(); });
+
+// ── SEND VIA EMAILJS SMTP ────────────────────────────────────────────
+async function sendEmail() {
+  if (!compose) return;
+  const { student, typeInfo } = compose;
+  const subject = document.getElementById('m-subject').value;
+  const body    = document.getElementById('m-body').value;
+  const sendBtn = document.getElementById('send-btn');
+  const statusEl= document.getElementById('m-status');
+
+  sendBtn.disabled = true;
+  sendBtn.textContent = '⏳ Sending...';
+  statusEl.style.display = 'block';
+  statusEl.className = 'status-bar status-sending';
+  statusEl.textContent = '⏳ Sending via Gmail SMTP...';
+
+  try {
+    await emailjs.send(ejsCfg.serviceId, ejsCfg.templateId, {
+      to_email:  student.email,
+      to_name:   student.name,
+      subject:   subject,
+      message:   body,
+      from_name: 'ALIET Administration',
+      reply_to:  'admin@aliet.ac.in',
+    });
+    statusEl.className   = 'status-bar status-sent';
+    statusEl.textContent = `✅ Email sent to ${student.email}`;
+    sendBtn.textContent  = '✓ Sent!';
+    logEmail(student, typeInfo, subject, 'sent');
+    setTimeout(() => closeModal(), 2000);
+  } catch(err) {
+    statusEl.className   = 'status-bar status-error';
+    statusEl.textContent = '❌ Failed: ' + (err.text || err.message || 'Check your EmailJS config');
+    sendBtn.disabled     = false;
+    sendBtn.textContent  = '📤 Retry';
+    logEmail(student, typeInfo, subject, 'error');
+  }
+}
+
+// ── AI REWRITE ───────────────────────────────────────────────────────
+async function aiRewrite() {
+  if (!compose) return;
+  const { student, typeInfo } = compose;
+  const aiBtn = document.getElementById('ai-btn');
+  aiBtn.disabled = true; aiBtn.textContent = '✨ Generating...';
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        model:"claude-sonnet-4-20250514", max_tokens:1000,
+        messages:[{ role:"user", content:`Write a professional ${typeInfo.label} email for a student named ${student.name}${student.dept?' studying '+student.dept:''}${student.year?' (Year '+student.year+')':''} at ALIET (Andhra Loyola Institute of Engineering and Technology), Vijayawada. Return ONLY a raw JSON object with keys "subject" and "body". No markdown, no explanation.` }]
+      })
+    });
+    const data   = await res.json();
+    const text   = data.content.map(i=>i.text||'').join('');
+    const parsed = JSON.parse(text.replace(/```json|```/g,'').trim());
+    document.getElementById('m-subject').value = parsed.subject;
+    document.getElementById('m-body').value    = parsed.body;
+  } catch(e) { alert('AI rewrite failed. Try again.'); }
+  aiBtn.disabled = false; aiBtn.textContent = '✨ AI Rewrite';
+}
+
+// ── SENT LOG ─────────────────────────────────────────────────────────
+function logEmail(student, typeInfo, subject, status) {
+  sentLog.unshift({ student, typeInfo, subject, status, time: new Date().toLocaleTimeString() });
+  document.getElementById('stat-sent').textContent  = sentLog.length;
+  document.getElementById('sent-count').textContent = sentLog.length;
+}
+
+function renderSentLog() {
+  const container = document.getElementById('sent-log-container');
+  if (!sentLog.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📭</div>No emails sent yet.<br>Go to Students tab to send your first email.</div>';
+    return;
+  }
+  container.innerHTML = `<div class="log-list">${sentLog.map(l=>`
+    <div class="log-item">
+      <div class="log-icon ${l.typeInfo.badgeCls}">${l.typeInfo.icon}</div>
+      <div class="log-info">
+        <div class="log-subj">${l.subject}</div>
+        <div class="log-to">To: ${l.student.name} &lt;${l.student.email}&gt;</div>
+      </div>
+      <div class="log-right">
+        <span class="badge ${l.typeInfo.badgeCls}">${l.typeInfo.label}</span>
+        <div><span class="pill pill-${l.status}" style="margin-top:4px">${l.status==='sent'?'✅ Sent':'❌ Failed'}</span></div>
+        <div class="log-time">${l.time}</div>
+      </div>
+    </div>`).join('')}</div>`;
+}
+</script>
+</body>
+</html>
